@@ -40,13 +40,62 @@ IAG reads one YAML file passed with `--config=<file>`, or a directory of `.yaml`
 | Key                              | Meaning |
 |----------------------------------|---------|
 | `base_url`                       | Provider base URL; the endpoints below are joined to it. |
-| `introspect_endpoint`            | Token introspection endpoint (RFC 7662). |
+| `introspect_endpoint`            | Token introspection endpoint (RFC 7662). Required with `validation.type: introspection`; optional with `offline`, which uses it only for an opaque token (see [Token validation](#token-validation)). |
 | `client_credential_endpoint`     | Token endpoint for the client credentials grant. |
 | `exchange_endpoint`              | Token endpoint for the exchange grant (RFC 8693), used when no `token_service` is configured. Usually the same endpoint. |
 | `client_credential_audience`     | Optional: the `audience` parameter of the client credentials grant for the protected agent's token, one value. Left out, the grant names no audience. Set it for an IdP that refuses a grant without an audience - Auth0 does: use the identifier of an API registered there, and authorize the application of the agent for that API. The service that does the token exchange reads this token, so with the IndyKite Token Service and a `jwt` matcher for actor tokens, the matcher must name the same audience. The token for the Intent Agent keeps `intent_agent.audience`. |
 | `client_credential_renew_before` | Optional, default `10s`: how long before its expiry a kept client credentials token is renewed. `0` takes the default; a negative value is refused at startup. |
 | `openid_configuration_url`       | **Required in `a2a` mode**: the OpenID Connect discovery URL of the IdP, the security scheme the served agent card names. |
-| `issuer`                         | **Required in `mcp` mode**: the issuer identifier of the IdP, exactly as it appears in its metadata and in the `iss` of its tokens (absolute URL, no query or fragment). Listed in `authorization_servers` of the gateway's protected resource metadata. |
+| `issuer`                         | **Required in `mcp` mode**: the issuer identifier of the IdP, exactly as it appears in its metadata and in the `iss` of its tokens (absolute URL, no query or fragment). Listed in `authorization_servers` of the gateway's protected resource metadata. **Also required with `validation.type: offline`**, where a token is valid only with this `iss`. |
+| `validation.type`                | Optional: how the gateway validates a token at the IdP, `introspection` (default) or `offline` (see [Token validation](#token-validation)). |
+| `validation.keys`                | Offline only: the public keys of the IdP, each a public JWK in JSON. With keys, nothing is fetched. |
+| `validation.jwks_uri`            | Offline only: the absolute `http` or `https` URL of the IdP's key set, not a path joined to `base_url`. Not together with `validation.keys`. With neither, the key set is the one `<issuer>/.well-known/openid-configuration` names. |
+| `validation.cache_ttl`           | Offline only, default `1h`: how long the fetched key set and discovery document are kept. |
+| `validation.audiences`           | Offline and without `token_service` only: a token must be issued for one of these audiences. Empty takes `protected_agent.authentication.audiences`, and one of the two lists is required. Not allowed with `token_service`, where offline validation checks no audience. |
+
+### Token validation
+
+The gateway validates three kinds of token at the IdP: the user's token at the start of a workflow, the bearer token of a later hop that it passes on, and a delegated token of the IdP that is not a JWT. With `validation.type: introspection` it asks `introspect_endpoint` about each of them (RFC 7662).
+
+With `validation.type: offline` it does not ask the IdP about a JWT. Use it for an IdP without an introspection endpoint, such as Auth0. A JWT is valid when:
+
+- it is signed with a public key of the IdP;
+- its `iss` is `identity_provider.issuer`;
+- its `aud` names one of `validation.audiences`, or of `protected_agent.authentication.audiences` when `validation.audiences` is empty (not checked in every case, see below);
+- it has an `exp`, and it is not expired (`exp`), not too early (`nbf`) and not issued in the future (`iat`), with one second allowed for a clock difference.
+
+The IdP is not asked about a JWT, so a token that it revoked stays valid until it expires.
+
+- **When `aud` is checked.** Only at the start of a workflow. With `token_service`, offline validation never checks `aud`: the gateway checks the audience of the user's token against `protected_agent.authentication.audiences`, and a later hop is a request with an `X-IK-Token`. Without `token_service`, a later hop arrives with the delegated token of the previous hop as its bearer token, and a token whose `act` claim is an object is valid whatever its `aud` - as with introspection, which checks no `aud` at all without `token_service`.
+- **Scopes.** Passed on as one space-separated string, read from `scope` (string or array) or, when the JWT has no `scope`, from `scp` (string or array).
+- **Opaque tokens.** Offline validation reads only a JWT. An opaque token goes to `introspect_endpoint` when it is set (valid when reported active; `aud` not checked). Without `introspect_endpoint`, an opaque token from a caller is refused with `401`, and an opaque delegated token the IdP issued for the request fails the request with `500`, with an error log that names `introspect_endpoint`.
+- **Keys.** `validation.keys`, else `validation.jwks_uri`, else the key set the discovery document of `issuer` names. A fetched set is kept for `validation.cache_ttl`. A token signed with a key ID the kept set does not have makes the gateway fetch the set again, at most once in 5 minutes; in the 5 minutes after such a fetch, a token signed with a newer key is refused.
+- **Answers.** A refused token is answered and audited like an inactive token of introspection: `401`, and an audit record that the subject token cannot be introspected. Keys that cannot be read, or a token that cannot be validated for another reason: `502`. Every refused token is logged at info level with the reason; a mismatch shows the token's `iss` and `aud` beside the `issuer` and audiences they were compared with, so a wrong `issuer`, such as one without the trailing slash that Auth0 writes, shows in the log.
+
+Auth0 with the IndyKite Token Service, only the keys that matter here (`<AGENT_API_IDENTIFIER>` is the API identifier of the protected agent in Auth0); `token_service.client_auth` is set as in the [Token Service](#token-service-token_service-optional) section:
+
+```yaml
+identity_provider:
+  base_url: https://<AUTH0_TENANT_DOMAIN>
+  client_credential_endpoint: /oauth/token
+  # Auth0 has no token exchange; the Token Service exchanges the tokens. The key is still required.
+  exchange_endpoint: /oauth/token
+  # Auth0 refuses a client credentials grant without an audience.
+  client_credential_audience: <TOKEN_SERVICE_API_IDENTIFIER>
+  # With the trailing slash, as Auth0 writes it into the iss of its tokens.
+  issuer: https://<AUTH0_TENANT_DOMAIN>/
+  validation:
+    type: offline
+protected_agent:
+  authentication:
+    audiences: [<AGENT_API_IDENTIFIER>]
+token_service:
+  base_url: <TOKEN_SERVICE_BASE_URL>
+  exchange_endpoint: /oauth2/token
+  introspect_endpoint: /oauth2/introspect
+```
+
+The Token Service validates the tokens of Auth0 offline too: its `token_introspection` needs a `jwt` matcher with offline validation for the issuer of Auth0 and each audience, one for the subject token (`<AGENT_API_IDENTIFIER>`) and one for the actor token (`client_credential_audience`); see [token-service.md](token-service.md).
 
 ## Token Service (`token_service`, optional)
 
@@ -175,7 +224,7 @@ Example: to restrict a gateway to `wf1`, set `input_params` to `workflow_ids: ["
 
 ## Audit (`audit`, optional, file only)
 
-Without an `audit` section nothing is recorded. With one, records are delivered inline, or through a background queue when an `audit.async` section is present (a full queue drops records with the log line `dropping payload, async queue is full`, and the queue is drained on shutdown). The five webhook-auth and queue keys are documented with their snake_case names; the compact name in parentheses is the one the current releases read.
+Without an `audit` section nothing is recorded. With one, records are delivered inline, or through a background queue when an `audit.async` section is present (a full queue drops records with the log line `dropping payload, async queue is full`). A webhook that does not answer within 10 seconds loses the record, like one that cannot be reached, and nothing else; without `audit.async` the gateway waits for the sink before it answers, at most 10 seconds for each record. On shutdown the queued records are delivered for at most 5 seconds; the rest is dropped, and the warning `audit: dropping payloads, the queue was not drained in time` logs how many. The five webhook-auth and queue keys are documented with their snake_case names; the compact name in parentheses is the one the current releases read.
 
 | Key | Meaning |
 |-----|---------|
@@ -210,12 +259,12 @@ Every step a request waits for is a span in the trace of the request, named `age
 | Label     | Values |
 |-----------|--------|
 | `step`    | The step, see the next table. |
-| `outcome` | `ok`: the step succeeded. `refused`: the step answered no - a denied decision, a token the IdP or the Token Service reports inactive, an intent that does not match, a failed task of the Intent Agent. `canceled`: the step failed because its request ended first, such as when the caller went away. `error`: the step failed; an introspection answered with a status, such as `401` for the credentials of the gateway, is an `error`. Only the span of an `error` step has the error status, so an alert on `error` does not fire on what callers do. |
+| `outcome` | `ok`: the step succeeded. `refused`: the step answered no - a denied decision, a token the IdP or the Token Service reports inactive, a token that offline validation refuses, an intent that does not match, a failed task of the Intent Agent. `canceled`: the step failed because its request ended first, such as when the caller went away. `error`: the step failed; an introspection answered with a status, such as `401` for the credentials of the gateway, is an `error`, and so are keys that offline validation cannot read and an opaque delegated token in offline validation without `introspect_endpoint`. Only the span of an `error` step has the error status, so an alert on `error` does not fire on what callers do. |
 | `cache`   | `hit`: answered from the cache of the gateway. `miss`: the request made the call. `shared`: the request waited for the same call of another request. `none`: a step without a cache, a value that cannot be kept, or a request that stopped waiting. |
 
 | `step`               | What it measures | More labels | `cache` |
 |----------------------|------------------|-------------|---------|
-| `introspection`      | An introspection of a token. | `peer` | `none` |
+| `introspection`      | An introspection of a token, or its offline validation, the fetch of the keys included. | `peer` | `none` |
 | `token_exchange`     | A token exchange, the first one or the one with the intent. | `peer`, `exchange` (`first`, `intent`) | `none` |
 | `actor_token`        | The client credentials token of the gateway. | - | `hit`, `miss`, `shared`, `none` |
 | `whoami`             | ContX IQ `whoami`. | - | `hit`, `miss`, `shared`, `none` |

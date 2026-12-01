@@ -11,7 +11,7 @@ The IndyKite Agent Gateway (IAG) is a self-hosted proxy placed in front of exact
 
 For each request IAG decides in this order:
 
-1. **Caller** - the bearer token is introspected at the IdP; with a Token Service a workflow starts only at the agent the token was issued for, and a later hop arrives with `X-IK-Token`.
+1. **Caller** - the bearer token is introspected at the IdP, or with `identity_provider.validation.type: offline` a JWT is validated with the IdP's public keys (for an IdP without introspection, such as Auth0); with a Token Service a workflow starts only at the agent the token was issued for, and a later hop arrives with `X-IK-Token`.
 2. **Delegation token** - the caller's token (or the incoming chain) and the protected agent's own client-credentials token are exchanged (RFC 8693) for a token whose `act` claim nests the chain.
 3. **Subject** - ContX IQ `GET /contx-iq/v1/whoami` resolves the caller: type = the `ikg_node_type` of the Token Introspect configuration that validates the token, id = the token's subject claim.
 4. **Admission** - one AuthZEN `POST /access/v1/evaluation`: subject from whoami, action `authzen.action`, resource = the protected agent (its type from the token's `act.type`, `protected_agent.node_type`, or `Agent`). The delegation token travels in `X-IK-Token` on that call in both modes, so the **admission policy** reads the chain as `$ik_token.act_chain` and compares it with the `INVOKES` path of a workflow the subject may `CAN_TRIGGER`. The gateway compares nothing itself: `decision: false` is `403`.
@@ -177,7 +177,7 @@ Watch service logs (JSON to stdout; `debug` shows the chain and the platform ans
 
 ### 7. Read the audit trail
 
-Audit records are emitted as a separate stream from service logs; with an `audit.async` section they go through a background queue (`buffer_size`, default `512`; a full queue drops records with `dropping payload, async queue is full`, the queue is drained on shutdown), without one they are delivered inline. Configure delivery as either:
+Audit records are emitted as a separate stream from service logs; with an `audit.async` section they go through a background queue (`buffer_size`, default `512`; a full queue drops records with `dropping payload, async queue is full`, on shutdown the queue is delivered for at most 5 seconds and the rest is dropped), without one they are delivered inline. Configure delivery as either:
 
 - **Webhook** - `audit.delivery: webhook`, `audit.http.url`, `audit.http.method` (`post` or `put`), auth `type` one of `no-auth`, `api-key`, `mTLS`.
 - **File** - `audit.delivery: file`, `audit.file.storage_path` (writable by user `65532`), `audit.file.format` (`csv`, `json`, `txt`), `audit.file.rotation_strategy` (`size`, `time`, `size-and-time`).

@@ -104,8 +104,9 @@ Only applies to session-based clients (protocol revisions before `2026-07-28`). 
 ## Useful one-liners
 
 ```bash
-# Decode the Bearer token's payload (needs the token in $BEARER_TOKEN)
-printf '%s' "$BEARER_TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | jq
+# Show the claims the tables above compare - issuer, audience, subject, validity, scope.
+# Only these claims are printed, never the token itself.
+printf '%s' "$BEARER_TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | jq '{iss, aud, sub, exp, nbf, scope}'
 
 # Fetch the .well-known protected-resource doc for a project
 curl -s -i "$MCP_URL/mcp/v1/$PROJECT_GID" -H "Content-Type: application/json" \
