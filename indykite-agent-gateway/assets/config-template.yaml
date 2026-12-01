@@ -47,6 +47,20 @@ identity_provider:
   # in its metadata and the iss of its tokens; named in the gateway's OAuth
   # protected resource metadata (authorization_servers).
   # issuer: <IDP_ISSUER> # e.g. https://idp.example.com/realms/main
+  # Optional: how a token is validated at the identity provider. introspection
+  # (default) asks introspect_endpoint about every token. offline checks a JWT
+  # with the public keys of the identity provider (signature, iss, aud, exp,
+  # nbf, iat) and needs issuer; use it for an IdP without introspection, such
+  # as Auth0. introspect_endpoint is then optional, used only for opaque tokens.
+  # validation:
+  #   type: offline
+  #   # Public JWKs in JSON, or jwks_uri (absolute URL), not both. With neither,
+  #   # the key set is read from <issuer>/.well-known/openid-configuration.
+  #   keys: []
+  #   jwks_uri: <IDP_JWKS_URI>
+  #   cache_ttl: 1h
+  #   # Without token_service only; empty takes protected_agent.authentication.audiences.
+  #   audiences: []
 # Optional. Left out, the identity provider above mints the delegation token
 # and it replaces the caller's token in Authorization (the agent's own policies
 # read $token). Filled in, the IndyKite Token Service mints it: the caller's
