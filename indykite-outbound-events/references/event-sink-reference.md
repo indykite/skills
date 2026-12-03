@@ -281,6 +281,7 @@ A Kafka broker given as a host name that resolves to such an address is refused 
 | `422` on create or update, with an `errors` list | Validation failed before anything was stored: no provider, a provider with no block or with two, no route, a missing required field, a field out of its length range, a `name` of the wrong form. | Fix everything the `errors` list names; a `422` reports all the problems at once. |
 | `400` on create or update | The body is not valid JSON, a field has the wrong JSON type, or `If-Match` is not an ETag. | Fix the body or the header. |
 | `422` naming a destination | See [Destinations refused when saving](#destinations-refused-when-saving). | Use a public address; `https` for Event Grid. |
+| `422` `pubsub provider validation failed: credentials field 'type' must be written in lower case` | The JSON in `pubsub.credentials_json` has a `type` key written in another case, such as `Type`. | Send the service account key file as Google issued it: one `type` key, in lower case, with the value `service_account`. |
 | `422` `project_id is required when querying by name` | A read by name without `?project_id=`. | Add the project GID. |
 | `412` on update or delete | The `If-Match` value is stale. | Read the sink again and use its current ETag. |
 | `401` | No Service Account token in `Authorization: Bearer`, or one that is not valid or expired. The Config API takes no other kind of token. | Send a current Service Account token. |
