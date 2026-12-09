@@ -74,7 +74,7 @@ On a composite-database project (data residency), a node with `location` is stor
 { "results": [ { "id": "gid:…" } ] }
 ```
 
-On a composite IKG, a request in which at least one node carries a `location` is answered instead with one key per location and the GIDs written there, nodes without a location under `__default` and proxy GIDs under `global` after the GIDs of the global nodes: `{"east": ["gid:…"], "global": ["gid:…"]}`.
+On a composite IKG, a request in which at least one node carries a `location` is answered instead with one key per location and the GIDs written there, nodes without a location under `__default` and proxy GIDs under `global` after the GIDs of the global nodes: `{"east": ["gid:…"], "global": ["gid:…"]}`. A request whose items are in more than one database is not atomic but is idempotent: if it fails, send the same request again.
 
 ## Error semantics
 

@@ -49,7 +49,7 @@ The property value itself is untouched; to remove the property, use [`indykite-c
 { "results": [ { "id": "gid:…" } ] }
 ```
 
-On a composite IKG, a request in which at least one node carries a `location` is answered instead with one key per location and the GIDs found there: `{"east": ["gid:…"], "global": ["gid:…"]}`; a location of the request where nothing was found is still listed, with an empty list.
+On a composite IKG, a request in which at least one node carries a `location` is answered instead with one key per location and the GIDs found there: `{"east": ["gid:…"], "global": ["gid:…"]}`; a location of the request where nothing was found is still listed, with an empty list. A request whose items are in more than one database is not atomic but is idempotent: if it fails, send the same request again.
 
 ## Error semantics
 

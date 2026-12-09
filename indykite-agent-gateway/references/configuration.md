@@ -224,7 +224,7 @@ Example: to restrict a gateway to `wf1`, set `input_params` to `workflow_ids: ["
 
 ## Audit (`audit`, optional, file only)
 
-Without an `audit` section nothing is recorded. With one, records are delivered inline, or through a background queue when an `audit.async` section is present (a full queue drops records with the log line `dropping payload, async queue is full`). A webhook that does not answer within 10 seconds loses the record, like one that cannot be reached, and nothing else; without `audit.async` the gateway waits for the sink before it answers, at most 10 seconds for each record. On shutdown the queued records are delivered for at most 5 seconds; the rest is dropped, and the warning `audit: dropping payloads, the queue was not drained in time` logs how many. The five webhook-auth and queue keys are documented with their snake_case names; the compact name in parentheses is the one the current releases read.
+Without an `audit` section nothing is recorded. With one, records are delivered inline, or through a background queue when an `audit.async` section is present (a full queue drops records with the log line `dropping payload, async queue is full`). A webhook that does not answer within 10 seconds loses the record, like one that cannot be reached, and nothing else; without `audit.async` the gateway waits for the sink before it answers, at most 10 seconds for each record. On shutdown the queued records are delivered for at most 5 seconds; the rest is dropped, and the warning `audit: dropping payloads, the queue was not drained in time` logs how many. The compact spellings of the five webhook-auth and queue keys - `apikey`, `apikeyheader`, `mtlscertificatepath`, `mtlsprivatekeypath`, `buffersize` - are deprecated: the gateway reads one of them only when its documented key is not set, and logs a warning for each. An older image reads only the compact spellings.
 
 | Key | Meaning |
 |-----|---------|
@@ -235,9 +235,9 @@ Without an `audit` section nothing is recorded. With one, records are delivered 
 | `file.rotation_interval`, `file.rotation_max_bytes` | Defaults `24h` and `104857600` (100 MiB). |
 | `http.url`, `http.method` | Webhook destination; method `post` or `put`. Records are sent as JSON. |
 | `http.auth.type` | `no-auth`, `api-key` or `mTLS`. |
-| `http.auth.api_key` (`apikey`), `api_key_header` (`apikeyheader`) | For `api-key`; the header defaults to `X-API-Key`. |
-| `http.auth.mtls_certificate_file_path` (`mtlscertificatepath`), `mtls_private_key_path` (`mtlsprivatekeypath`) | For `mTLS`; both required. |
-| `async.buffer_size` (`buffersize`) | Queue length, default `512`. |
+| `http.auth.api_key`, `api_key_header` | For `api-key`; the header defaults to `X-API-Key`. |
+| `http.auth.mtls_certificate_file_path`, `mtls_private_key_path` | For `mTLS`; both required. |
+| `async.buffer_size` | Queue length, default `512`. |
 | `include_prompt` | Default `false`: whether the `INTENT` records carry the prompt, the reason of a failed task, and the text the model answered with in place of an intent. |
 
 The demo uses a webhook pointed at the chatbot, which is why audit decisions show up in the chatbot UI in real time:
@@ -306,7 +306,7 @@ A configuration problem stops the process with one of these messages in the log.
 | `authzen.input_params must be a map: …`, `authzen.input_params: the key "…" is reserved, the platform fills it`, `… must have 2 to 20 lowercase letters, digits or underscores and start with a lowercase letter`, `… the value of "…" must have 1 to 256 bytes`, `authzen.policy_tags: the tag "…" must have 1 to 20 letters or digits`, `… the tag "…" is listed twice` | An `input_params` or `policy_tags` value the platform would refuse, including invalid JSON in `JARVIS_AUTHZEN_INPUT_PARAMS`. |
 | `<section>.cache_ttl must not be negative, got …`, `<section>.cache_update_after (…) must not exceed <section>.cache_ttl (…)`, `<section>.cache_update_after_error (…) must not exceed <section>.cache_update_after (…)` | Cache durations out of order, for `authzen`, `contx_iq` or `a2a`. |
 | `invalid port value … - not in range` | `service.port` or `service.healthcheck_port` is not a valid TCP port. |
-| `audit: unknown delivery type "…", must be one of: file, webhook`, `audit: http url is required`, `audit: http method must be POST or PUT, got "…"`, `audit: unsupported auth type "…"`, `audit: api-key auth requires api_key`, `audit: mTLS requires mtls_certificate_file_path and mtls_private_key_path`, `audit: file storage path is required`, `audit: file rotation is required and must be one of "time", "size", "size-and-time"` | Incomplete audit section. The two auth messages name the keys in snake_case, but the values are read from `apikey`, `mtlscertificatepath` and `mtlsprivatekeypath`. |
+| `audit: unknown delivery type "…", must be one of: file, webhook`, `audit: http url is required`, `audit: http method must be POST or PUT, got "…"`, `audit: unsupported auth type "…"`, `audit: api-key auth requires api_key`, `audit: mTLS requires mtls_certificate_file_path and mtls_private_key_path`, `audit: file storage path is required`, `audit: file rotation is required and must be one of "time", "size", "size-and-time"` | Incomplete audit section. On an older image the two auth messages name the keys in snake_case, but the values are read only from `apikey`, `mtlscertificatepath` and `mtlsprivatekeypath`. |
 
 ## Per-instance values
 
