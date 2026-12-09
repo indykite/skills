@@ -270,8 +270,9 @@ After correcting the settings with a `PUT`, read the sink again a little later: 
 | `azure event grid topic endpoint: not an absolute URL` | `topic_endpoint` has no scheme or no host. |
 | `azure event grid topic endpoint: unsupported URL scheme: must be https` | `topic_endpoint` uses `http`. |
 | `azure service bus endpoint: destination is not permitted` | The `Endpoint=` part of `azure_service_bus.connection_string` names such an address. |
+| `azure service bus connection string: UseDevelopmentEmulator is not supported` | `azure_service_bus.connection_string` carries the `UseDevelopmentEmulator` key, with any value. IndyKite always connects with TLS, so a connection string for the emulator cannot work; remove the key and point the sink at a Service Bus namespace. |
 
-A Kafka broker given as a host name that resolves to such an address is refused when IndyKite connects, and the provider reports `the endpoint could not be reached` in `last_error`.
+A Kafka broker or a Service Bus endpoint given as a host name that resolves to such an address is refused when IndyKite connects, and the provider reports `the endpoint could not be reached` in `last_error`.
 
 ## Troubleshooting
 

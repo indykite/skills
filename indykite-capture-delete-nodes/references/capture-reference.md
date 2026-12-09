@@ -38,7 +38,7 @@ On a composite IKG (data residency), deleting a located node removes its full da
 { "results": [ { "id": "gid:…" } ] }
 ```
 
-On a composite IKG, a request in which at least one node carries a `location` is answered instead with one key per location and the GIDs deleted there: `{"east": ["gid:…"], "global": ["gid:…"]}`, proxies under `global`; a location of the request where nothing was found is still listed, with an empty list.
+On a composite IKG, a request in which at least one node carries a `location` is answered instead with one key per location and the GIDs deleted there: `{"east": ["gid:…"], "global": ["gid:…"]}`, proxies under `global`; a location of the request where nothing was found is still listed, with an empty list. A request whose items are in more than one database is not atomic but is idempotent: if it fails, send the same request again.
 
 ## Error semantics
 
