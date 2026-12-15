@@ -53,30 +53,40 @@ jobs:
         with:
           python-version: '3.15'
 
-      # pipx 1.5+ uses the XDG-compliant ~/.local/share/pipx tree (PIPX_HOME),
-      # not the older ~/.local/pipx. We cache that whole tree; the install
-      # step asks pipx for the actual path at runtime via `pipx environment`,
-      # so this stays correct even if pipx changes its default location.
+      # The pipx tree lives under the runner's home (see the install step) and
+      # is cached whole. The key names the Python version: a venv is bound to
+      # the interpreter it was built with.
       - name: Cache pipx (skills-ref)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 - https://github.com/actions/cache/releases
         id: cache-pipx
         with:
           path: ~/.local/share/pipx
-          key: pipx-skills-ref-${{ env.SKILLS_REF_SHA }}-py3.14
+          key: pipx-skills-ref-${{ env.SKILLS_REF_SHA }}-py3.15
 
       - name: Install skills-ref
         run: |
           set -euo pipefail
+          # GitHub runners preset PIPX_HOME=/opt/pipx, a tree other accounts
+          # can write to; pipx refuses to install there ("Cannot write the
+          # shared pip path"). Use a tree only this user can change - the same
+          # one the cache step above saves and restores.
+          export PIPX_HOME="${HOME}/.local/share/pipx"
+          export PIPX_BIN_DIR="${HOME}/.local/bin"
+          # New directories must not be writable by group or others either.
+          umask 022
+          mkdir -p "${PIPX_HOME}" "${PIPX_BIN_DIR}"
+          chmod -R go-w "${PIPX_HOME}"
           python -m pip install --upgrade pip pipx
-          # Ask pipx where venvs live rather than hardcoding — pipx 1.12 on
-          # GH runners doesn't reliably create the `~/.local/bin` symlink
-          # under the non-interactive shell, but the venv path itself is
-          # always queryable and deterministic.
+          # Ask pipx where venvs live rather than hardcoding: the venv path is
+          # always queryable, also when the bin symlink is not created under
+          # the non-interactive shell.
           venvs_dir=$(pipx environment --value PIPX_LOCAL_VENVS)
           skills_ref_bin="${venvs_dir}/skills-ref/bin"
-          if [[ ! -x "${skills_ref_bin}/skills-ref" ]]; then
+          # A restored venv is used only if it still runs: a new patch release
+          # of Python on the runner leaves it pointing at a missing interpreter.
+          if ! "${skills_ref_bin}/skills-ref" --version >/dev/null 2>&1; then
             # skills-ref is not on PyPI yet; install from the agentskills monorepo.
-            pipx install \
+            pipx install --force \
               "git+https://github.com/agentskills/agentskills@${SKILLS_REF_SHA}#subdirectory=skills-ref"
           fi
           echo "${skills_ref_bin}" >> "${GITHUB_PATH}"

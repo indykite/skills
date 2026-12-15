@@ -61,7 +61,8 @@ On a composite IKG, a request in which at least one node carries a `location` is
 
 | HTTP code | When | Likely fix |
 |-----------|------|------------|
-| `400 Bad Request` | Malformed body; `errors[]` lists details (missing `source` / `target` / `type`, batch size out of 1-250, a name that breaks a naming rule - node `type` PascalCase letters only, relationship `type` UPPER_SNAKE_CASE, property names 2-128 letters, digits and underscores not starting with a digit). | Fix the listed fields. |
+| `400 Bad Request` | Malformed body: not valid JSON (a `message` only), or a field of the wrong JSON type (`errors: ["invalid field <path>"]`). | Fix the body. |
+| `422 Unprocessable Entity` + `errors[]` | A field breaks a rule; `errors[]` has one entry per problem: `missing field <path>` (no `source` / `target` / `type`), `<path>.external_id is required without idkey` (a `source` or `target` without `external_id`), or `invalid field <path>: …` (batch size out of 1-250, a name that breaks a naming rule - node `type` PascalCase letters only, relationship `type` UPPER_SNAKE_CASE, property names 2-128 letters, digits and underscores not starting with a digit; a naming failure reads `does not match regex "…"`). | Fix the listed fields. |
 | `401 Unauthorized` | Invalid AppAgent credentials. | Refresh the AppAgent credentials. |
 | `400 Bad Request` + `use_global_db is removed: set the location of the source and target nodes instead` | The request set `"use_global_db": true`. | Remove the field; on a composite IKG give the source and target nodes their `location`. |
 | `422 Unprocessable Entity` | Composite IKG: a `location` that is not an `alias_mapping` key (`invalid locations: "…"`), the reserved `__default`, or a `location` on a project without a composite database. | Match each `location` to an `alias_mapping` key, or drop it on a regular IKG. |
