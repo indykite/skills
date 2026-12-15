@@ -49,19 +49,22 @@ jobs:
         uses: indykite/.github/.github/actions/git-checkout@master # actions/checkout with dynamic fetch-depth resolution
 
       - name: Setup Python
+        id: setup-python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 - https://github.com/actions/setup-python/releases
         with:
           python-version: '3.15'
 
       # The pipx tree lives under the runner's home (see the install step) and
-      # is cached whole. The key names the Python version: a venv is bound to
-      # the interpreter it was built with.
+      # is cached whole. A venv is bound to the interpreter it was built with,
+      # so the key names the exact version setup-python resolved (3.15.x): a
+      # patch release gets a new key and a fresh install, never a venv that
+      # points at an interpreter the runner no longer has.
       - name: Cache pipx (skills-ref)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 - https://github.com/actions/cache/releases
         id: cache-pipx
         with:
           path: ~/.local/share/pipx
-          key: pipx-skills-ref-${{ env.SKILLS_REF_SHA }}-py3.15
+          key: pipx-skills-ref-${{ env.SKILLS_REF_SHA }}-py${{ steps.setup-python.outputs.python-version }}
 
       - name: Install skills-ref
         run: |
@@ -82,11 +85,14 @@ jobs:
           # the non-interactive shell.
           venvs_dir=$(pipx environment --value PIPX_LOCAL_VENVS)
           skills_ref_bin="${venvs_dir}/skills-ref/bin"
-          # A restored venv is used only if it still runs: a new patch release
-          # of Python on the runner leaves it pointing at a missing interpreter.
+          # A restored tree is used only if skills-ref still runs. One that does
+          # not is removed whole, pipx's shared libraries included, so the
+          # install below starts clean and never repairs a broken venv in place.
           if ! "${skills_ref_bin}/skills-ref" --version >/dev/null 2>&1; then
+            rm -rf "${PIPX_HOME}"
+            mkdir -p "${PIPX_HOME}"
             # skills-ref is not on PyPI yet; install from the agentskills monorepo.
-            pipx install --force \
+            pipx install \
               "git+https://github.com/agentskills/agentskills@${SKILLS_REF_SHA}#subdirectory=skills-ref"
           fi
           echo "${skills_ref_bin}" >> "${GITHUB_PATH}"
