@@ -13,7 +13,6 @@
         ],
         "topic": "<topic>",
         "username": "<kafka-username>",
-        "password": "<kafka-password>",
         "disable_tls": false,
         "tls_skip_verify": false
       }

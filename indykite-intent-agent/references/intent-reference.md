@@ -48,7 +48,7 @@ Headers: `Content-Type: application/json`, `A2A-Version: 1.0`, `Authorization: B
 | `message.taskId`          | Not supported: each message is a new task (`-32602` `taskId is not supported`). |
 | `configuration.returnImmediately` | Not supported (`-32602` `returnImmediately is not supported`). |
 
-A caller that only holds the user's token gets `subject_type` / `subject_id` from ContX IQ whoami (the [`indykite-ciq-whoami`](../../indykite-ciq-whoami/SKILL.md) skill): `type` is the `ikg_node_type` of the Token Introspect configuration, `id` the token's subject claim.
+When `subject_type` / `subject_id` are not known, the helper of the [`indykite-ciq-whoami`](../../indykite-ciq-whoami/SKILL.md) skill returns the pair from variables the user has set in the shell: `type` is the `ikg_node_type` of the Token Introspect configuration, `id` the token's subject claim.
 
 ## Response: the task
 

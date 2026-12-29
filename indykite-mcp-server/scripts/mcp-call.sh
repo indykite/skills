@@ -19,7 +19,7 @@
 #   ./mcp-call.sh resources/list
 #   ./mcp-call.sh resources/read 'indykite://knowledge-queries/'
 #   ./mcp-call.sh tools/call authzen_evaluate '{"subject_type":"Person","subject_id":"alice","resource_type":"Car","resource_id":"cadillacv16","action_name":"CAN_DRIVE"}'
-#   ./mcp-call.sh --print tools/list   # print the equivalent curl command instead of running it
+#   ./mcp-call.sh --print tools/list   # print the curl (token redacted), don't run it
 #
 # The raw response body is written to stdout. Responses may arrive as an SSE
 # stream; the JSON-RPC message is then on the `data:` line of the event.
@@ -114,7 +114,12 @@ args+=(-d "${body}")
 if [[ "${print_only}" == "1" ]]; then
     printf 'curl'
     for a in "${args[@]}"; do
-        printf ' %q' "${a}"
+        # --print shows placeholders instead of header values.
+        # shellcheck disable=SC2016 # the variable name is printed, not its value
+        case "${a}" in
+        "Authorization: "*) printf ' "Authorization: Bearer $BEARER_TOKEN"' ;;
+        *) printf ' %q' "${a}" ;;
+        esac
     done
     printf '\n'
     exit 0

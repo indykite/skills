@@ -230,6 +230,8 @@ if [[ "${mode}" == "dry-run" ]] || [[ "${mode}" == "live" ]]; then
     # MCP mcp-call.sh (different shape) - stateless protocol 2026-07-28.
     if [[ -r "indykite-mcp-server/scripts/mcp-call.sh" ]]; then
         printed="$(bash indykite-mcp-server/scripts/mcp-call.sh --print tools/list 2>/dev/null || true)"
+        # The bearer token must be redacted in --print.
+        [[ "${printed}" == *"BEARER_TOKEN"* && "${printed}" != *"${BEARER_TOKEN}"* ]] || printed="missing or unredacted bearer token: ${printed}"
         if [[ "${printed}" == curl\ * ]] && [[ "${printed}" == *"${MCP_URL}"* ]] && [[ "${printed}" == *"${PROJECT_GID}"* ]] &&
             [[ "${printed}" == *"2026-07-28"* ]] && [[ "${printed}" == *"protocolVersion"* ]]; then
             printf '  [indykite-mcp-server/mcp-call.sh] --print: ok\n'
