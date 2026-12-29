@@ -36,7 +36,7 @@ Do **not** activate this skill when the user wants to:
 - **make or search a decision** - [`indykite-authzen-evaluation`](../indykite-authzen-evaluation/SKILL.md), [`-evaluations`](../indykite-authzen-evaluations/SKILL.md), [`-search-resource`](../indykite-authzen-search-resource/SKILL.md), [`-search-subject`](../indykite-authzen-search-subject/SKILL.md), [`-search-action`](../indykite-authzen-search-action/SKILL.md); the Intent Agent only phrases the question;
 - **author the policies** the agent may express - [`indykite-authzen-kbac-policies`](../indykite-authzen-kbac-policies/SKILL.md);
 - **configure the Agent Gateway** beyond its Intent Agent section, or the Token Service - [`indykite-agent-gateway`](../indykite-agent-gateway/SKILL.md);
-- **resolve a user token to its subject** - [`indykite-ciq-whoami`](../indykite-ciq-whoami/SKILL.md) gives the `subject_type` / `subject_id` pair this skill sends.
+- **look up which graph node the user is** - [`indykite-ciq-whoami`](../indykite-ciq-whoami/SKILL.md) gives the `subject_type` / `subject_id` pair this skill sends.
 
 ## Prerequisites
 
@@ -44,7 +44,7 @@ To **call** a running Intent Agent:
 
 - Its URL (`INTENT_AGENT_URL`, e.g. `http://localhost:6003` or the ingress host); the public agent card at `<url>/.well-known/agent-card.json` names the JSON-RPC URL and the bearer requirement.
 - A **caller token** accepted by the agent's introspection endpoint and carrying its audience (`EXPECTED_TOKEN_AUDIENCE`, default `intent_agent`): a client-credentials token of the calling agent, or a delegation token from the [Token Service](https://developer.indykite.com/guides/guide-token-service). It authenticates the caller, not the user.
-- The user's **`subject_type`** (a node type of the data schema, e.g. `User`, `Customer`) and **`subject_id`** (the node's `external_id`). A caller that only has the user's token gets both from [`indykite-ciq-whoami`](../indykite-ciq-whoami/SKILL.md).
+- The user's **`subject_type`** (a node type of the data schema, e.g. `User`, `Customer`) and **`subject_id`** (the node's `external_id`). When the pair is not known, ask the user for it, or run the [`indykite-ciq-whoami`](../indykite-ciq-whoami/SKILL.md) helper, which works from variables the user has set in the shell and returns only the type and the id.
 
 To **run** one, the project needs an AppAgent credential with the `ReadDataSchema` and `ReadAuthZConfigs` API permissions, data in the graph (so the schema lists node types), ACTIVE KBAC policies for every subject type that will ask, an RFC 7662 introspection endpoint that knows the callers' tokens (your IdP, or the Token Service), and a Google Gemini API key - see [`references/configuration.md`](references/configuration.md).
 
@@ -54,7 +54,7 @@ If a prerequisite is missing, stop and say so: a prompt no policy covers is refu
 
 ### 1. Send the prompt
 
-One JSON-RPC `SendMessage` call, the A2A 1.0 transport, to the agent's URL. It is not a REST API: note the `A2A-Version` header, the method name, and the `ROLE_USER` role.
+One JSON-RPC `SendMessage` call, the A2A 1.0 transport, to the agent's URL. `INTENT_AGENT_URL` and `BEARER_TOKEN` are variables the user has already set in the shell; if one is not set, ask the user to set it there and continue. It is not a REST API: note the `A2A-Version` header, the method name, and the `ROLE_USER` role.
 
 ```bash
 curl -s -X POST "$INTENT_AGENT_URL/" \
@@ -126,6 +126,8 @@ A failed task's `reason` says why, and `obligation` what to do; both are plain s
 Environment variables, read once at startup; the service refuses to start when a required one is missing or blank: `INDYKITE_BASE_URL`, `IK_APP_AGENT_KEY`, `GEMINI_API_KEY`, `INTROSPECT_URL` with `INTROSPECT_CLIENT_ID` / `INTROSPECT_CLIENT_SECRET`, and `AUDIT_DELIVERY` (`file` or `webhook`; auditing cannot be switched off). Commonly tuned: `EXPECTED_TOKEN_AUDIENCE` (`intent_agent`), `ADVERTISED_URL` (the URL on the agent card - set it to what callers really use), `INTENT_PORT` / `HEALTH_PORT` (`6003` / `8001`), `GEMINI_MODEL`, `REQUEST_TIMEOUT_SECONDS` (`10.0`), `SCHEMA_REFRESH_TTL_MINUTES` / `POLICY_REFRESH_TTL_MINUTES` (`5.0`), `CACHE_BACKEND` (`memory` or `redis`). Pin a version of `indykite/intent-agent` (no `latest` tag is published); the container runs as user `65532` with a read-only `/app`, so file audit needs a writable mounted directory. Health is `GET :8001/health`. Every variable, the audit record, and the Helm chart notes are in [`references/configuration.md`](references/configuration.md).
 
 ### 6. Wire it behind the Agent Gateway (when asked)
+
+This step is configuration only: at runtime the gateway calls the Intent Agent directly, service to service, and the messages do not pass through the agent using this skill.
 
 A gateway in front of an A2A agent asks the Intent Agent about every message with text before forwarding it when `ibac.enabled` is on: it resolves the user with whoami, gets its own token for `intent_agent.audience`, sends the text parts joined one per line with `subject_type` / `subject_id`, forwards the message on a completed task - with a Token Service, the intent's evaluations that fit the skills of the agent also go into `act.intent` of the delegation token the agent receives, and an intent that fits no skill refuses the message with `403` - and on a failed task answers the caller in place of the agent (`200`, an agent message whose `metadata.intent_error` holds `{prompt, error, reason, obligation}`). With a Token Service, an intent of more than 64 evaluations, or whose evaluations that fit the agent's skills exceed what the Token Service accepts (`10` by default), is not forwarded either: the caller gets the same kind of answer with the reason `intent_too_large` and the obligation `Send the request in smaller parts.` Without one, an intent over 64 evaluations is `502`. The gateway keys (`ibac.enabled`, `intent_agent.base_url`, `intent_agent.audience`, `intent_agent.timeout`, `audit.include_prompt`), its `502` / `504` refusals, and its `INTENT` audit records are in the [`indykite-agent-gateway`](../indykite-agent-gateway/references/configuration.md#ibac-and-intent-agent-ibac-intent_agent-optional) skill. The Intent Agent needs no configuration of its own for the gateway beyond an introspection endpoint that knows the gateway's token and the matching `EXPECTED_TOKEN_AUDIENCE`.
 

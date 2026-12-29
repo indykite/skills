@@ -12,27 +12,23 @@
           "<broker-2-host>:9092"
         ],
         "topic": "<topic>",
-        "username": "<kafka-username>",
-        "password": "<kafka-password>"
+        "username": "<kafka-username>"
       }
     },
     "azure-grid-provider": {
       "azure_event_grid": {
-        "topic_endpoint": "https://<topic-name>.<region>.eventgrid.azure.net/api/events",
-        "access_key": "<event-grid-access-key>"
+        "topic_endpoint": "https://<topic-name>.<region>.eventgrid.azure.net/api/events"
       }
     },
     "azure-bus-provider": {
       "azure_service_bus": {
-        "connection_string": "<service-bus-connection-string>",
         "queue_or_topic_name": "<queue-or-topic>"
       }
     },
     "pubsub-provider": {
       "pubsub": {
         "project_id": "<gcp-project-id>",
-        "topic_name": "<pubsub-topic>",
-        "credentials_json": "<service-account-key-json>"
+        "topic_name": "<pubsub-topic>"
       }
     }
   },
